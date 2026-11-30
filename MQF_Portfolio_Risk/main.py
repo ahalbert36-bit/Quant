@@ -1,31 +1,43 @@
 import pandas as pd
+import numpy as np
 
-from data import build_window_dates, get_data, get_historical_portfolio_returns
-from simulation import (
+from MQF_Portfolio_Risk.data import build_window_dates, get_data, get_historical_portfolio_returns
+from MQF_Portfolio_Risk.simulation import (
     build_mean_matrix,
     simulate_normal_model,
     simulate_random_day_model,
     simulate_student_t_model,
 )
-from risk import summarize_risk
-from backtesting import run_var_backtest
+from MQF_Portfolio_Risk.risk import summarize_risk
+from MQF_Portfolio_Risk.backtesting import run_var_backtest
+
+
+stocks = ['CSCO', 'CMCSA', 'PFE', 'AMT']
+weights = np.array([0.25, 0.25, 0.25, 0.25])
+initial_portfolio = 1000 #starting amount of money
+num_days = 250 #number of days being measured
+mc_sims = 10000 #number of simulations
+alpha = 5 #5% alpha
 
 
 def main():
-    stocks = ['AAPL', 'MSFT', 'GOOG', 'AMZN']
-    weights = [0.25, 0.25, 0.25, 0.25]
-    initial_portfolio = 1000 #starting amount of money
-    mc_sims = 500 #number of simulations
-    num_days = 50 #number of days being measured
-    alpha = 5 #bottom 5% being evaluated for risk
-
-    start_date, end_date = build_window_dates(days_back=300)
-    mean_returns, cov_matrix, returns = get_data(stocks, start_date, end_date) #returning values for chosen stocks over the last 300 days
+    start_date, end_date = build_window_dates(days_back=365)
+    mean_returns, cov_matrix,_ = get_data(stocks, start_date, end_date) #uses 250 recent trading days for normal and Student-t parameter estimates
     mean_m = build_mean_matrix(mean_returns, num_days) #mean_returns column vector repeated num_days times
 
-    normal_sims = simulate_normal_model(mean_m, cov_matrix, weights, initial_portfolio, num_days, mc_sims) #simulates full portfolio returns for each day
-    t_sims = simulate_student_t_model(mean_m, cov_matrix, weights, initial_portfolio, num_days, mc_sims, df=8)
-    hist_sims = simulate_random_day_model(returns, weights, initial_portfolio, num_days, mc_sims)
+    historical_stock_returns, portfolio_returns_past_data = get_historical_portfolio_returns(
+        stocks,
+        weights,
+        years_back=5,
+    )
+
+    # Define the random number generator before the first use (Normal model)
+    # so both the Normal and Student-t models share the same rng.
+    rng = np.random.default_rng(10)
+
+    normal_sims = simulate_normal_model(mean_m, cov_matrix, weights, initial_portfolio, num_days, mc_sims, rng=rng) #simulates full portfolio returns for each day
+    t_sims = simulate_student_t_model(mean_m, cov_matrix, weights, initial_portfolio, num_days, mc_sims, df=5, rng=rng)
+    hist_sims = simulate_random_day_model(historical_stock_returns, weights, initial_portfolio, num_days, mc_sims, rng=rng)
 
     results_df = pd.DataFrame({ #creates dataframe with the final portfolio value for each simulation for each model
         'normal': normal_sims[-1, :],
@@ -37,15 +49,14 @@ def main():
     print('Risk Summary')
     print(risk_summary)
 
-    returns_past_data, portfolio_returns_past_data = get_historical_portfolio_returns(stocks, weights, years_back=5)
     backtest_data, summary = run_var_backtest(
-        returns_past_data,
-        portfolio_returns_past_data,
+        historical_stock_returns, #returns of each stock each day in 5-year window
         weights,
         window_backtest=250, #number of days to use for historical data to calculate VaR
-        alpha_backtest=0.05,
+        alpha_backtest=5,
         num_sims_backtest=10000,
-        df_backtest=8, #same df as used in the Student-t model
+        df_backtest=5, #same df as used in the Student-t model
+        rng=rng,
     )
 
     print('\nVaR Backtest Summary')
