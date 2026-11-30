@@ -37,9 +37,9 @@ def get_data(stocks, start, end, trade_days=250):
 def plot_stock_prices(stock_returns, weights, initial_portfolio): #stock values over time
 
     weights = np.asarray(weights) #weights in array form
-    initial_values = initial_portfolio * weights #initial investment value for each stock
 
-    stock_values = initial_values * (1 + stock_returns).cumprod() #value of each stock over time based on returns
+    stock_values = initial_portfolio * np.reshape(weights, (len(weights), 1)) * np.cumprod(1 + stock_returns.to_numpy().T, axis=1) #value of each stock over time based on returns
+    stock_values = pd.DataFrame(stock_values.T, index=stock_returns.index, columns=stock_returns.columns) #convert back to df
 
     for col in stock_values.columns: #for each stock
         plt.plot(stock_values.index, stock_values[col], label=col) #x axis of date, y axis of investment value, label of stock

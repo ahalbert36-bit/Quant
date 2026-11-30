@@ -20,7 +20,8 @@ def simulate_normal_model(mean_m, cov_matrix, weights, initial_portfolio, num_da
     for m in range(mc_sims): #for each column/simulation
         z = rng.standard_normal(size=(num_days, len(weights))) #array of standard normal vars dimensions (num_days, n_stocks)
         daily_returns = mean_m + l @ z.T #cholesky matrix*standard normal array + mean returns matrix = daily returns for each stock for each day
-        portfolio_sims[:, m] = np.cumprod(daily_returns.T @ weights + 1) * initial_portfolio #for each day, multiply each stock's return by its weight to get the days full portfolio return, repeat for each day
+        stock_values = initial_portfolio * weights.reshape(len(weights), 1) * np.cumprod(1 + daily_returns, axis=1) #calculates each stock's cumulative growth before applying initial values
+        portfolio_sims[:, m] = stock_values.sum(axis=0) #adds 4 stocks together each day
 
     return portfolio_sims
 
@@ -38,7 +39,8 @@ def simulate_student_t_model(mean_m, cov_matrix, weights, initial_portfolio, num
         u = rng.chisquare(df, size=num_days).reshape(num_days, 1) #generate chi-square random variables
         x = z / np.sqrt(u / df) #z-term adjusted so the covariance is the same as the multivariate normal distribution
         daily_returns = mean_m + l @ x.T
-        portfolio_sims_t[:, m] = np.cumprod(daily_returns.T @ weights + 1) * initial_portfolio
+        stock_values = initial_portfolio * weights.reshape(len(weights), 1) * np.cumprod(1 + daily_returns, axis=1) #calculates each stock's cumulative growth before applying initial values
+        portfolio_sims_t[:, m] = stock_values.sum(axis=0) #adds 4 stocks together each day
 
     return portfolio_sims_t
 
@@ -52,7 +54,8 @@ def simulate_random_day_model(historical_stock_returns, weights, initial_portfol
     for m in range(mc_sims):
         sample_indices = rng.integers(0, len(historical_stock_returns), size=num_days) #selects random row positions
         sampled_returns = historical_stock_returns.iloc[sample_indices] #selects the data from random row positions to make new dataframe
-        portfolio_hist[:, m] = np.cumprod(sampled_returns @ weights + 1) * initial_portfolio #randomly selected returns for each stock put together to completely simulate stock returns for each day
+        stock_values = initial_portfolio * weights * np.cumprod(1 + sampled_returns, axis=0)
+        portfolio_hist[:, m] = stock_values.sum(axis=1)
 
     return portfolio_hist
 
@@ -85,8 +88,8 @@ def plot_final_value_distributions(normal_sims, t_sims, hist_sims, risk_summary,
         vals = sims[i][-1, :] #model type i, final trading day, every simulation
 
         plt.hist(vals, bins=50) #plot final values into 50 bins
-        plt.axvline(initial_portfolio - risk_summary.loc[labels[i], 'VaR'], color='red', label='VaR') #vertical line of initial value - VaR
-        plt.axvline(initial_portfolio - risk_summary.loc[labels[i], 'CVaR'], color='orange', label='CVaR')
+        plt.axvline(initial_portfolio - risk_summary.loc[labels[i], 'VaR (5%)'], color='red', label='VaR') #vertical line of initial value - VaR
+        plt.axvline(initial_portfolio - risk_summary.loc[labels[i], 'CVaR (5%)'], color='orange', label='CVaR')
 
         plt.title(titles[i]) #title df
         plt.xlabel('Portfolio Value ($)')
@@ -100,8 +103,8 @@ def plot_var_cvar_comparison(risk_summary): #comparing VaR and CVar by model
 
     x = np.arange(len(risk_summary)) #number of models
 
-    plt.bar(x - 0.2, risk_summary['VaR'], 0.4, label='VaR') #VaR bar slightly to left, VaR data
-    plt.bar(x + 0.2, risk_summary['CVaR'], 0.4, label='CVaR')
+    plt.bar(x - 0.2, risk_summary['VaR (5%)'], 0.4, label='VaR') #VaR bar slightly to left, VaR data
+    plt.bar(x + 0.2, risk_summary['CVaR (5%)'], 0.4, label='CVaR')
 
     plt.xticks(x, risk_summary.index) #x-ticks with model names
     plt.ylabel('Dollar Loss ($)')

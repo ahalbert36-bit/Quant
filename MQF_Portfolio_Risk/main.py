@@ -13,7 +13,7 @@ from MQF_Portfolio_Risk.backtesting import run_var_backtest
 
 
 stocks = ['CSCO', 'CMCSA', 'PFE', 'AMT']
-weights = [0.25, 0.25, 0.25, 0.25]
+weights = np.array([0.25, 0.25, 0.25, 0.25])
 initial_portfolio = 1000 #starting amount of money
 num_days = 250 #number of days being measured
 mc_sims = 10000 #number of simulations
@@ -33,7 +33,7 @@ def main():
 
     # Define the random number generator before the first use (Normal model)
     # so both the Normal and Student-t models share the same rng.
-    rng = np.random.default_rng()
+    rng = np.random.default_rng(10)
 
     normal_sims = simulate_normal_model(mean_m, cov_matrix, weights, initial_portfolio, num_days, mc_sims, rng=rng) #simulates full portfolio returns for each day
     t_sims = simulate_student_t_model(mean_m, cov_matrix, weights, initial_portfolio, num_days, mc_sims, df=5, rng=rng)
@@ -51,12 +51,12 @@ def main():
 
     backtest_data, summary = run_var_backtest(
         historical_stock_returns, #returns of each stock each day in 5-year window
-        portfolio_returns_past_data, #returns of portfolio as a whole each day in 5-year window
         weights,
         window_backtest=250, #number of days to use for historical data to calculate VaR
         alpha_backtest=5,
         num_sims_backtest=10000,
         df_backtest=5, #same df as used in the Student-t model
+        rng=rng,
     )
 
     print('\nVaR Backtest Summary')

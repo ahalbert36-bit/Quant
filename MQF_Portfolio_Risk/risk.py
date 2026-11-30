@@ -18,4 +18,4 @@ def mcConditionalValueRisk(returns, alpha=5):
 def summarize_risk(results_df, initial_portfolio, alpha=5):
     VaR = results_df.apply(lambda col: initial_portfolio - mcValueRisk(col, alpha=alpha)) #for each distribution type, determine VaR by subtracting alpha percentile final return from initial portfolio value
     CondVaR = results_df.apply(lambda col: initial_portfolio - mcConditionalValueRisk(col, alpha=alpha)) #for each distribution type, determine CVaR by subtracting mean of returns below alpha percentile from initial portfolio value
-    return pd.DataFrame({'VaR': VaR, 'CVaR': CondVaR})
+    return pd.DataFrame({'VaR (5%)': VaR, 'CVaR (5%)': CondVaR})
